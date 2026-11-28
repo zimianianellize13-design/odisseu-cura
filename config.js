@@ -2,7 +2,7 @@
 window.ODISSEU_CONFIG = {
   firebase: {
     apiKey: "AIzaSyC9y-5u1xZ8I4YWUi5C-5SIX-geHUtn4kA",
-    authDomain: "curafileorg.firebaseapp.com",
+    authDomain: "odisseu-cura.vercel.app",
     databaseURL: "https://curafileorg-default-rtdb.firebaseio.com",
     projectId: "curafileorg",
     storageBucket: "curafileorg.firebasestorage.app",
