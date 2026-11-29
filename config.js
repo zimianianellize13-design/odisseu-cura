@@ -11,6 +11,7 @@ window.ODISSEU_CONFIG = {
   },
   /* Mestre: só a aba Mestre (sem "Minha ficha") */
   mestres: ["lucasoscarvalho20@gmail.com"],
+  pilotos: ["tifelixgg@gmail.com"],
   /* Mestre que também joga: aba Mestre + "Minha ficha" */
   mestresComFicha: ["zimianiane@gmail.com"],
   /* Comandante: ícone dourado na Tripulação, código dourado e selo de Comandante */
