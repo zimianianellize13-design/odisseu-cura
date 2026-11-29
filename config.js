@@ -8,5 +8,7 @@ window.ODISSEU_CONFIG = {
     storageBucket: "curafileorg.firebasestorage.app",
     messagingSenderId: "839097474905",
     appId: "1:839097474905:web:8e67a5e1a179294cb57648"
-  }
+  },
+  /* e-mails Google de quem é Mestre (pode ter mais de um, separados por vírgula) */
+  mestres: ["lucasoscarvalho20@gmail.com"]
 };
