@@ -603,6 +603,7 @@ footer{text-align:center;font-size:13px;color:var(--mute);padding:24px 14px 100p
       <button class="btn r" id="raBtn" style="margin-top:12px;width:100%;font-size:18px">Soar alerta vermelho</button>
       <p class="note">A tela de todos pisca em vermelho até você desligar. Sem som.</p>
     </div></div>
+    <div class="card" style="grid-column:1"><h2 class="t">Materiais limitados <small id="mmSync">para todos</small></h2><div class="in" id="mMats"></div></div>
     <div class="card"><h2>Criar item <small id="iEditing"></small></h2><div class="in">
       <form id="iForm" autocomplete="off">
         <div class="row2">
@@ -882,7 +883,9 @@ $('#phDel').onclick=()=>{S.foto='';save();ficha();roster()};
 /* ---------- MATERIAIS COMPARTILHADOS ---------- */
 const SHM=MATS.map(m=>m[0]).filter(k=>k!=='caps');let MREF=null,mLive=false,mLast={};
 function matMax(k){return MATS.find(x=>x[0]===k)[2]}
-function applyMats(v){v=v||{};SHM.forEach(k=>{S.mats[k]=Number.isFinite(+v[k])&&v[k]!==null&&v[k]!==undefined?Math.min(matMax(k),Math.max(0,+v[k])):matMax(k)});mLive=true;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){};ficha();matUI()}
+function renderMMats(){const box=$('#mMats');if(!box)return;box.innerHTML=MATS.filter(m=>m[0]!=='caps').map(([k,n,max,u])=>{const v=S.mats[k]??max;return `<div class="mat ${v<=Math.ceil(max/4)?'low':''}"><div><b>${esc(n)}</b><div class="note">${esc(u)}</div></div><div class="ctl"><button data-mm="${k}" data-d="-1" aria-label="Gastar ${esc(n)}">−</button><b>${v} / ${max}</b><button data-mm="${k}" data-d="1" aria-label="Repor ${esc(n)}">+</button></div><div class="meter"><i style="width:${v/max*100}%"></i></div></div>`}).join('')+`<p class="note">${mLive?'Conectado ao estoque da tripulação: o que você mudar aqui atualiza para todos na hora.':'Conectando ao estoque compartilhado…'}</p>`}
+$('#mMats').addEventListener('click',e=>{const b=e.target.closest('[data-mm]');if(!b)return;if(!matW(b.dataset.mm,+b.dataset.d))toast('Estoque compartilhado indisponível agora');renderMMats()});
+function applyMats(v){v=v||{};SHM.forEach(k=>{S.mats[k]=Number.isFinite(+v[k])&&v[k]!==null&&v[k]!==undefined?Math.min(matMax(k),Math.max(0,+v[k])):matMax(k)});mLive=true;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){};ficha();matUI();renderMMats()}
 function matUI(){const e=$('#matSync');if(e)e.textContent=mLive?'● compartilhado':''}
 function matW(k,d){if(!MREF||!SHM.includes(k))return false;const max=matMax(k),cur=S.mats[k]??max,nv=Math.min(max,Math.max(0,cur+d));if(nv===cur)return true;
   S.mats[k]=nv;ficha();MREF.inc(k,d,max).catch(err=>{toast(/permission/i.test((err&&(err.code||err.message))||'')?'Sem permissão para mudar o estoque: confira as regras do Firebase':'Não consegui atualizar o estoque');MREF&&MREF.reload&&MREF.reload()});
@@ -1050,7 +1053,7 @@ $('#iForm').onsubmit=e=>{e.preventDefault();if(!FB)return;const id=$('#iId').val
   (editKey?FB.ref('itens/'+editKey).set(body):FB.ref('itens').push(body)).then(()=>{toast(editKey?'Item atualizado':'Item '+id+' criado');resetIForm()}).catch(()=>toast('Sem permissão para criar itens'))};
 function itemOpts(){const grp=Object.keys(G).filter(g=>g!=='N').map(g=>[g,EQ.filter(e=>e.g===g&&e.id!=='Q-02')]).filter(([g,l])=>l.length);
   return `<option value="__livre">Outro (texto livre)</option>`+grp.map(([g,l])=>`<optgroup label="${esc(G[g])}">${l.map(e=>`<option value="${esc(e.id)}">${esc(e.id)} · ${esc(e.name)}</option>`).join('')}</optgroup>`).join('')}
-function renderM(){if(!isM)return;
+function renderM(){if(!isM)return;renderMMats();
   $('#iList').innerHTML=CUSTOM.length?CUSTOM.map(it=>`<div class="mrow"><div><span class="code">${esc(it.id)}</span> <b>${esc(it.name)}</b></div><div class="chips"><button class="btn g" data-iedit="${esc(it.key)}">Editar</button><button class="btn r" data-idel="${esc(it.key)}">Excluir</button></div></div>`).join(''):'<span class="note">Nenhum item criado ainda. Eles aparecem no Catálogo e nos extras de todos.</span>';
   const w=$('#gWho'),cur=w.value,ps=Object.entries(PLAYERS).filter(([k,p])=>p&&p.perfil&&k!==(ME&&ME.uid)&&!MESTRES.includes(String(p.perfil.email||'').toLowerCase()));
   w.innerHTML=ps.length?ps.map(([k,p])=>`<option value="${esc(k)}" ${k===cur?'selected':''}>${esc(p.perfil.nome||p.perfil.email)}${CREW[k]&&CREW[k].comandante?' · Comandante':''}${p.perfil.funcao?' · '+esc(p.perfil.funcao):''}</option>`).join(''):'<option value="">Ninguém entrou ainda</option>';
@@ -1066,7 +1069,6 @@ function renderInv(){const box=$('#crewInv');if(!box)return;const ps=Object.entr
     ${kit.length?`<dt>Kit da função</dt><dd class="codes">${kit.map(([id])=>`<span class="code">${id}</span>`).join('')}</dd>`:''}
     <dt>Espaços extras (${ex.length}/5)</dt><dd>${ex.length?ex.map(x=>`<div><span class="code">${esc(x.id)}</span> ${esc(nameOf(x.id))}${+x.q>1?' ×'+(+x.q):''}</div>`).join(''):'<span class="note">vazios</span>'}</dd>
     ${rec.length?`<dt>Recebidos do Mestre (ainda não guardados)</dt><dd>${rec.map(o=>esc((o.nome||nameOf(o.id))+' ×'+(+o.q||1))).join(', ')}</dd>`:''}
-    <dt>Cápsulas I-05</dt><dd class="note"><b>${m.caps??8}</b>/8</dd>
     ${['instalados','perigos','danos'].some(x=>nt[x])?`<dt>Anotações</dt><dd class="note">${['instalados','perigos','danos','objetivos','filtros'].filter(x=>nt[x]).map(x=>esc(nt[x])).join(' — ')}</dd>`:''}
     </dl><div class="note" style="margin-top:16px">${f.ts?'Atualizado '+new Date(f.ts).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'Ainda não sincronizou a ficha'}</div></div>`}).join(''):'<span class="note">Ninguém entrou ainda. As fichas aparecem aqui quando cada jogador abre o site logado.</span>'}
 function renderGList(){const p=PLAYERS[$('#gWho').value],r=p&&p.recebidos?Object.entries(p.recebidos):[];
@@ -1300,7 +1302,7 @@ let eLvl=null;function renderE(){
   $('#bOp').innerHTML=Array.from({length:13},(_,i)=>`<i class="${i>=11?'x':i<e.op/5?'f':''}"></i>`).join('');
   $('#bRes').innerHTML=Array.from({length:13},(_,i)=>`<i class="${i<e.res/5?'f':''}"></i>`).join('');
   $('#ops').innerHTML=OPS.map(([n,c,d,k],i)=>`<button class="op" data-op="${i}" ${e.pane||(k==='hs'&&e.res<65)?'disabled':''}><b>${n}<em>${c} UCE</em></b><span>${d}</span></button>`).join('');
-  $('#eBoot').hidden=!e.pane;$('#eRec').disabled=e.pane;$('#eRel').disabled=e.res<5||e.op>50;$('#eUndo').disabled=!hist.length;
+  $('#eBoot').hidden=!e.pane;$('#eBoot').disabled=!e.pane;$('#eRec').disabled=e.pane;$('#eRel').disabled=e.pane||e.res<5||e.op>50;$('#eRel').title=e.pane?'Em pane a reserva não religa a nave: são 24 h seguras para reiniciar.':'';$('#eUndo').disabled=!hist.length;
   ['eEv','eDelta','eAdd','eReset'].forEach(id=>$('#'+id).disabled=false);
   if(ro()){$$('#v-energia button:not(.keep),#v-energia input').forEach(x=>x.disabled=true);$('#dlg').classList.remove('on')}
   $('#log').innerHTML=e.log.length?e.log.map(l=>`<tr><td class="num">T+${l.h} h</td><td>${esc(l.ev)}${l.obs?`<div class="note">${esc(l.obs)}</div>`:''}</td><td class="num">${l.d>0?'+':''}${l.d}</td><td class="num">${l.op}</td><td class="num">${l.res}</td></tr>`).join(''):'<tr><td colspan="5" class="note">Nenhuma movimentação ainda. Missão começa com 55 operacionais e 65 de reserva.</td></tr>';
@@ -1309,6 +1311,10 @@ let eLvl=null;function renderE(){
 function spend(i){
   const [n,c,,k]=OPS[i],e=E();$('#dlg').classList.remove('on');
   if(k==='hs'){snap();e.res-=65;log(n,-65,'pago pela reserva');saveE();renderE();say('Rumo a casa. Segunda estrela à direita, e em frente até o amanhecer.');return}
+  if(e.op===c&&!spend.ok){$('#dlg').innerHTML=`<b>“${esc(n)}” zera a carga operacional.</b><p style="margin:6px 0 10px">Com 0 UCE a nave entra em pane e precisa de 24 h seguras para reiniciar. Dá para evitar: liberar 5 UCE da reserva antes (a nave fica com 5) ou esperar 2 h de bordo pela próxima recarga.</p><div class="chips"><button class="btn" id="dRel5" ${e.res<5?'disabled':''}>A equipe decide liberar 5 e operar</button><button class="btn r" id="dZero">Operar mesmo assim (pane)</button><button class="btn g" id="dNo">Cancelar</button></div>`;
+    $('#dlg').classList.add('on');
+    $('#dRel5').onclick=()=>{snap();e.res-=5;e.op+=5;log('Reserva liberada por decisão da equipe',5,'para '+n);e.op-=c;log(n,-c);$('#dlg').classList.remove('on');saveE();renderE();say('Boa! Evitamos a pane. Restam '+e.op+' UCE.')};
+    $('#dZero').onclick=()=>{spend.ok=true;try{spend(i)}finally{spend.ok=false}};$('#dNo').onclick=()=>$('#dlg').classList.remove('on');return}
   if(e.op>=c){snap();e.op-=c;log(n,-c);if(e.op===0){e.pane=true;log('Pane: saldo zero',0,'24 h para reiniciar')}saveE();renderE();
     if(e.pane)say('Estamos à deriva, capitão. Mas o suporte vital segura — 24 h e voltamos com 15.');else if(e.op<20)say('Capitão, não posso mudar as leis da física! Restam '+e.op+' UCE.');else if(Math.random()<.35)say(c>=10?'Dobra… quer dizer, viagem confirmada. Desconto feito.':'Faça-se assim. Voo registrado.');return}
   const need=Math.ceil((c-e.op)/5)*5;
