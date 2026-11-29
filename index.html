@@ -67,7 +67,7 @@ section.view{display:none}section.view.on{display:block}
 #v-ficha .card.stretch #mats,#v-ficha .card.stretch #notesIn{max-height:none}
 #v-ficha .card.stretch #kit .roles{max-height:none;flex:1;min-height:0}
 
-#mats,#kit .roles,#notesIn{max-height:380px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#mats,#kit .roles,#notesIn{max-height:380px;overflow-y:auto;overscroll-behavior:auto;scrollbar-width:thin}
 #mats{padding-top:6px}#kit .roles{padding-right:4px}
 #mats::-webkit-scrollbar,#kit .roles::-webkit-scrollbar,#notesIn::-webkit-scrollbar{width:8px}#mats::-webkit-scrollbar-thumb,#kit .roles::-webkit-scrollbar-thumb,#notesIn::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
 .card{background:var(--paper);border:1.5px solid var(--line);border-radius:14px;overflow:hidden}
@@ -838,7 +838,8 @@ function seal(){$('#vCode').textContent=myCode();renderMyVit();$('.vcode').class
   $('#sealT').textContent=ok?'Credencial verificada':'Credencial pendente';
   $('#sealD').textContent=ok?'Restaurador(a) apto(a) para missões da C.U.R.A.':'Falta: '+miss.join(', ')+'.';
   if(ok&&!was&&seal.ready)say('Credencial verificada! Bem-vindo(a) oficialmente à tripulação da Odisseu.');seal.ready=true}
-function ficha(){
+let lastFn;function ficha(){
+  const keepS=['#mats','#kit .roles','#notesIn'].map(q=>{const e=$(q);return[q,e?e.scrollTop:0]}),pageY=scrollY;
   seal();
   $('#phImg').hidden=!S.foto;if(S.foto)$('#phImg').src=S.foto;$('#phNo').hidden=!!S.foto;$('#phDel').hidden=!S.foto;
   $$('[data-k]').forEach(el=>{el.value=S[el.dataset.k]||''});
@@ -848,7 +849,7 @@ function ficha(){
   $('#kit').innerHTML=`<p class="note" style="margin-top:0">Escolha uma função. O kit do cargo não ocupa espaços extras e não duplica unidades já contabilizadas no estoque.</p><div class="roles" role="radiogroup" aria-label="Função">${Object.entries(KITS).sort((a,b)=>(b[0]===S.funcao)-(a[0]===S.funcao)).map(([r,k])=>`<button class="role" role="radio" aria-checked="${S.funcao===r}" data-role="${r}"><span class="rh">${r}</span><ul class="kit">${k.map(([id,n])=>`<li><span class="code">${id}</span><span>${esc(byId(id).name)}${n?` <span class="note">(${n})</span>`:''}</span></li>`).join('')}</ul></button>`).join('')}</div>`;
   const grp=Object.keys(G).filter(g=>g!=='N').map(g=>[g,EQ.filter(e=>e.g===g&&e.id!=='Q-02')]).filter(([g,l])=>l.length);
   $('#slots').innerHTML=S.extras.map((x,i)=>`<div class="slot"><span class="n">Extra ${i+1}</span><select data-slot="${i}" aria-label="Extra ${i+1}"><option value="">— vazio —</option>${x.id&&!byId(x.id)?`<option value="${esc(x.id)}" selected>${esc(x.id)} · (item removido)</option>`:''}${grp.map(([g,l])=>`<optgroup label="${esc(G[g])}">${l.map(e=>`<option value="${esc(e.id)}" ${x.id===e.id?'selected':''}>${esc(e.id)} · ${esc(e.name)}</option>`).join('')}</optgroup>`).join('')}</select><input type="number" min="1" max="${x.id==='R-05'?4:9}" value="${x.q||1}" data-q="${i}" aria-label="Quantidade extra ${i+1}" ${x.id?'':'disabled'}></div>`).join('')+warnStock();
-  {const rl=$('#kit .roles');if(rl)rl.scrollTop=0}
+  keepS.forEach(([q,t])=>{const e=$(q);if(e)e.scrollTop=t});if(lastFn!==undefined&&lastFn!==S.funcao){const rl=$('#kit .roles');if(rl)rl.scrollTop=0}lastFn=S.funcao;if(Math.abs(scrollY-pageY)>1)scrollTo(0,pageY);
   renderRec();
   $('#mats').innerHTML=MATS.map(([k,n,max,u])=>{const v=S.mats[k]??max;return `<div class="mat ${v<=Math.ceil(max/4)?'low':''}"><div><b>${esc(n)}</b><div class="note">${esc(u)}</div></div><div class="ctl"><button data-m="${k}" data-d="-1" aria-label="Gastar ${esc(n)}">−</button><b>${v} / ${max}</b><button data-m="${k}" data-d="1" aria-label="Repor ${esc(n)}">+</button></div><div class="meter"><i style="width:${v/max*100}%"></i></div></div>`}).join('')+(mLive?'<p class="note">As cápsulas são suas. O resto é o estoque da missão, igual para toda a tripulação: quando alguém gasta, todos veem.</p>':'');
   badges();
@@ -908,14 +909,16 @@ const FKEY='odisseu-fold';let FOLD={};try{FOLD=JSON.parse(localStorage.getItem(F
   const set=f=>{c.classList.toggle('folded',f);b.setAttribute('aria-expanded',String(!f));b.setAttribute('aria-label',(f?'Mostrar ':'Recolher ')+String(h.firstChild&&h.firstChild.textContent||'bloco').trim())};set(!!FOLD[k]);
   h.addEventListener('click',e=>{if(e.target.closest('input,select,textarea,a,button:not(.fbtn)'))return;const f=!c.classList.contains('folded');set(f);if(f)FOLD[k]=1;else delete FOLD[k];try{localStorage.setItem(FKEY,JSON.stringify(FOLD))}catch(e){}if(v==='#v-ficha')layoutFicha()})}));
 let fLay=0;function layoutFicha(){cancelAnimationFrame(fLay);fLay=requestAnimationFrame(()=>{const g=$('#v-ficha .grid');if(!g||!g.offsetParent)return;
+  const y0=scrollY;g.style.minHeight=g.offsetHeight+'px';try{
   const cs=[...g.children].filter(c=>c.classList.contains('card')&&!c.hidden);
   cs.forEach(c=>{c.classList.remove('stretch');c.style.gridRowEnd=''});
   const sp=cs.map(c=>Math.ceil((c.getBoundingClientRect().height+18)/2));cs.forEach((c,i)=>c.style.gridRowEnd='span '+sp[i]);
   const rs=cs.map(c=>c.getBoundingClientRect()),cols={};rs.forEach((r,i)=>{const k=Math.round(r.left);(cols[k]=cols[k]||[]).push(i)});
   if(Object.keys(cols).length<2)return;const maxB=Math.max(...rs.map(r=>r.bottom));
   Object.values(cols).forEach(ix=>{const last=ix.reduce((a,b)=>rs[b].bottom>rs[a].bottom?b:a);const diff=maxB-rs[last].bottom;
-    if(diff>4&&!cs[last].classList.contains('folded')){cs[last].style.gridRowEnd='span '+(sp[last]+Math.round(diff/2));cs[last].classList.add('stretch')}})})}
-{const g=$('#v-ficha .grid');new MutationObserver(()=>layoutFicha()).observe(g,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
+    if(diff>4&&!cs[last].classList.contains('folded')){cs[last].style.gridRowEnd='span '+(sp[last]+Math.round(diff/2));cs[last].classList.add('stretch')}})
+  }finally{g.style.minHeight='';if(Math.abs(scrollY-y0)>1)scrollTo(0,y0)}})}
+{const g=$('#v-ficha .grid');new MutationObserver(ms=>{if(ms.every(m=>{const t=m.target.nodeType===1?m.target:m.target.parentElement;return t&&t.closest('.bpm,.myvit,.vit,svg')}))return;layoutFicha()}).observe(g,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
   addEventListener('resize',layoutFicha);g.addEventListener('mouseup',layoutFicha);addEventListener('hashchange',()=>setTimeout(layoutFicha,30));setTimeout(layoutFicha,300)}
 /* ---------- CATÁLOGO ---------- */
 let filt='';
