@@ -1004,7 +1004,7 @@ function claudeFB(db){
   return{ref}}
 async function claudeExtras(db){try{const u=await claude.use('user');if(!u)return;const id=await u.id();if(!id)return;const own=!!(await u.isOwner());
   FB=claudeFB(db);startExtras({uid:id,displayName:'',email:'',isM:own,full:false,cmd:false})}catch(e){}}
-const COMANDANTES=(((window.ODISSEU_CONFIG||{}).comandantes)||[]).map(x=>String(x).trim().toLowerCase());let CMD=false,CMD0=false,CMDUID=null,CMDLOADED=false;
+const COMANDANTES=(((window.ODISSEU_CONFIG||{}).comandantes)||[]).map(x=>String(x).trim().toLowerCase());let MUIDS={},CMD=false,CMD0=false,CMDUID=null,CMDLOADED=false;
 const MESTRES_J=(((window.ODISSEU_CONFIG||{}).mestresComFicha)||[]).map(x=>String(x).trim().toLowerCase());
 const MESTRES=(((window.ODISSEU_CONFIG||{}).mestres)||[]).map(x=>String(x).trim().toLowerCase()).concat(MESTRES_J);
 let FULL=false,subs=[],REC=[],recInit=false,PLAYERS={},NOTES={};
@@ -1021,9 +1021,9 @@ function startExtras(u){stopExtras(true);ME=u;pilot=null;isM=u.isM!==undefined?!
     EQ=EQ0.concat(CUSTOM);ficha();renderCat();if(isM)renderM()});
   sub('jogadores/'+u.uid+'/recebidos',v=>{const old=new Set(REC.map(r=>r.key));REC=Object.entries(v||{}).map(([k,o])=>({key:k,...o})).sort((a,b)=>(b.ts||0)-(a.ts||0));
     if(recInit){const nw=REC.filter(r=>!old.has(r.key));if(nw.length){const n=nw[0];SND.item();toast('O Mestre te enviou: '+(n.nome||nameOf(n.id)));say('Encomenda do Mestre chegando! '+(n.nome||nameOf(n.id))+'. Confira na sua ficha.')}}recInit=true;renderRec()});
-  sub('tripulacao',v=>{CREW=v||{};normCmd();renderCrew()});sub('nave/comando',v=>{CMDUID=v&&v.uid||null;CMDLOADED=true;applyCmd()});sub('nave/relogio',v=>renderClock(v));sub('nave/alerta',v=>renderRA(v));roster();clearInterval(HB);HB=setInterval(()=>roster({visto:Date.now()}),60000);
+  sub('tripulacao',v=>{CREW=v||{};normCmd();renderCrew()});sub('nave/mestres',v=>{MUIDS=v||{};renderCrew()});sub('nave/comando',v=>{CMDUID=v&&v.uid||null;CMDLOADED=true;applyCmd()});sub('nave/relogio',v=>renderClock(v));sub('nave/alerta',v=>renderRA(v));roster();clearInterval(HB);HB=setInterval(()=>roster({visto:Date.now()}),60000);
   $('#admBtn').hidden=!isM;if(!$('#admBtn').hidden)sub('acesso',v=>{ACESSO=v||{};renderAdm()});
-  if(isM){FB.ref('tripulacao/'+u.uid).remove().catch(()=>{});FB.ref('jogadores/'+u.uid+'/ficha').remove().catch(()=>{});sub('jogadores',v=>{PLAYERS=v||{};renderM()});sub('mestre/notas',v=>{NOTES=v||{};renderNotes()});if(!FULL&&(location.hash===''||location.hash==='#ficha'))location.hash='mestre';route();say('Mestre detectado. Que os dados rolem a seu favor.')}
+  if(isM){FB.ref('tripulacao/'+u.uid).remove().catch(()=>{});FB.ref('nave/mestres').update({[u.uid]:true}).catch(()=>{});sub('jogadores',v=>{PLAYERS=v||{};renderM()});sub('mestre/notas',v=>{NOTES=v||{};renderNotes()});if(!FULL&&(location.hash===''||location.hash==='#ficha'))location.hash='mestre';route();say('Mestre detectado. Que os dados rolem a seu favor.')}
 }
 let fT,fLast='',fLoaded=false;function syncFicha(){if(!FB||!ME||!fLoaded||(isM&&!FULL))return;clearTimeout(fT);fT=setTimeout(()=>{const body={nome:S.nome||'',funcao:S.funcao||'',origem:S.origem||'',destino:S.destino||'',saida:S.saida||'',idade:S.idade||'',anof:S.anof||'',formacao:S.formacao||'',bio:S.bio||'',foto:S.foto||'',ess:S.ess||{},extras:S.extras.map(x=>x.id?{id:x.id,q:+x.q||1}:{id:''}),mats:{caps:S.mats.caps??8},notes:S.notes||{}};const j=JSON.stringify(body);if(j===fLast)return;fLast=j;
   FB.ref('jogadores/'+ME.uid+'/ficha').set({...body,ts:Date.now()}).catch(()=>{fLast=''})},1200)}
@@ -1105,7 +1105,7 @@ function setCmd(uid){if(!FB)return;const m=uid&&CREW[uid];const p=uid?FB.ref('na
 function renderCmdCtl(){const w=$('#cmdCtl');if(!w)return;const can=!!(FB&&ME&&(isM||CMD));w.hidden=!can;if(!can)return;const sel=$('#cmdSel');if(document.activeElement===sel)return;
   const a=crewArr(),cur=CMDUID||((a.find(m=>m.comandante)||{}).k)||'';sel.innerHTML=(isM?`<option value="">— ninguém —</option>`:'')+a.map(m=>`<option value="${esc(m.k)}" ${m.k===cur?'selected':''}>${esc(m.nome||'Sem nome')}${m.funcao?' · '+esc(m.funcao):''}</option>`).join('');
   $('#cmdNow').textContent=cur&&CREW[cur]?'Atual: '+(CREW[cur].nome||'tripulante'):'Ninguém no comando agora.'}
-function crewArr(){return Object.entries(CREW).filter(([k,m])=>m&&(m.nome||m.codigo)&&!(isM&&ME&&k===ME.uid)&&!m.mestre).map(([k,m])=>({k,...m})).sort((a,b)=>(!!b.comandante-!!a.comandante)||String(a.nome).localeCompare(String(b.nome)))}
+function crewArr(){return Object.entries(CREW).filter(([k,m])=>m&&(m.nome||m.codigo)&&!(isM&&ME&&k===ME.uid)&&!m.mestre&&!MUIDS[k]).map(([k,m])=>({k,...m})).sort((a,b)=>(!!b.comandante-!!a.comandante)||String(a.nome).localeCompare(String(b.nome)))}
 function av(m,cls='av'){return isImg(m.foto)?`<img class="${cls}" src="${esc(m.foto)}" alt="">`:`<span class="${cls}">${esc(String(m.nome||'?')[0].toUpperCase())}</span>`}
 function roomName(id){if(id==='campo')return 'Em campo';const r=ROOMS.find(x=>x.id===id);return r?id+' · '+SHORT[id]:''}
 function renderCrew(){const a=crewArr();$('#pCrew').textContent=a.length;
@@ -1230,6 +1230,8 @@ const SND=(()=>{let ctx=null,siren=null;const on=()=>S.som!==false;
     ready(){return !!ctx&&ctx.state==='running'},
     bday(){const N={G4:392,A4:440,B4:494,C5:523,D5:587,E5:659,F5:698,G5:784},q=.36,m=[['G4',.75],['G4',.25],['A4',1],['G4',1],['C5',1],['B4',2],['G4',.75],['G4',.25],['A4',1],['G4',1],['D5',1],['C5',2],['G4',.75],['G4',.25],['G5',1],['E5',1],['C5',1],['B4',1],['A4',2],['F5',.75],['F5',.25],['E5',1],['C5',1],['D5',1],['C5',2.5]];let t=.05;m.forEach(([n,d])=>{tone(N[n],d*q*.95,'triangle',.05,t);tone(N[n]*2,d*q*.6,'sine',.012,t);t+=d*q})},
     comm(){tone(1250,.06,'sine',.05,0,1750);tone(1650,.1,'sine',.05,.075,2350);tone(3300,.04,'sine',.012,.075);noise(.03,.025,.17)},
+    low(){[0,.32,.64].forEach((d,i)=>{tone(880-i*110,.18,'square',.03,d);tone(440-i*55,.18,'triangle',.03,d)})},
+    blackout(){tone(330,1.4,'sawtooth',.04,0,55);tone(220,1.4,'triangle',.04,0,40);noise(.25,.04,1.2)},
     click(){tone(1200,.025,'square',.012);tone(900,.02,'sine',.015,.012)},
     refresh(){const b=$('#sndB');b.setAttribute('aria-pressed',on());b.title=b.ariaLabel=on()?'Som ligado':'Som desligado';if(!on())this.sirenOff();else{let r=null;try{r=RA}catch(e){}if(r)this.sirenOn()}}}})();
 window.SNDAPI=SND;
@@ -1287,8 +1289,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-akdel],[da
 
 function snap(){hist.push(JSON.stringify(S.ene));if(hist.length>40)hist.shift()}
 function log(ev,d,obs=''){E().log.unshift({h:E().h,ev,d,op:E().op,res:E().res,obs})}
-function renderE(){
-  const e=E();
+let eLvl=null;function renderE(){
+  const e=E();{const lv=e.pane?2:e.op<20?1:0;if(eLvl!==null&&lv>eLvl){lv===2?SND.blackout():SND.low()}eLvl=lv}
   $('#eOp').innerHTML=e.op+'<small>UCE</small>';$('#eRes').innerHTML=e.res+'<small>UCE</small>';$('#eH').textContent='T+'+e.h+' h';
   $('#eNext').textContent=e.pane?'Nave em reinicialização':(e.res<65||e.op<55)?'Próxima recarga: +5 em T+'+(e.h+2-(e.h%2))+' h':'Carga completa (120 UCE)';
   const b=$('#eBand');
