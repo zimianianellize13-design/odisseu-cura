@@ -74,6 +74,12 @@ section.view{display:none}section.view.on{display:block}
 .card>h2{background:var(--red-f);color:#fff;font-size:22px;padding:10px 16px;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .card>h2.t{background:var(--teal)}
 .card>h2 small{font:600 14px Barlow,sans-serif;opacity:.9}
+.card>h2.fold{cursor:pointer;user-select:none;justify-content:flex-start}.card>h2.fold>small{margin-left:auto}.card>h2.fold:not(:has(>small))>.fbtn{margin-left:auto}
+.fbtn{flex:none;margin-left:10px;width:30px;height:30px;border-radius:8px;border:1.5px solid rgba(255,255,255,.45);background:rgba(255,255,255,.12);color:#fff;display:grid;place-items:center;cursor:pointer;padding:0}
+.fbtn:hover{background:rgba(255,255,255,.25)}.fbtn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.fbtn svg{width:16px;height:16px;transition:transform .25s}.card.folded .fbtn svg{transform:rotate(-90deg)}
+.card.folded>:not(h2){display:none!important}
+@media(prefers-reduced-motion:reduce){.fbtn svg{transition:none}}
 .card .in{padding:16px}
 label{display:block;font-size:13px;font-weight:700;color:var(--mute);margin:10px 0 4px}
 input[type=text],input[type=number],input[type=time],select,textarea{width:100%;font-size:16px;padding:10px 12px;border:1.5px solid var(--line);border-radius:8px;background:light-dark(#fff,#0f1f24);min-height:44px}
@@ -895,6 +901,12 @@ const MAS=new ResizeObserver(es=>es.forEach(e=>{const c=e.target;c.style.gridRow
 function masonry(){$$('#v-mestre .grid>.card').forEach(c=>MAS.observe(c))}
 masonry();
 /* ficha: encaixe + colunas terminando alinhadas */
+/* blocos retráteis (Minha ficha e Mestre) */
+const FKEY='odisseu-fold';let FOLD={};try{FOLD=JSON.parse(localStorage.getItem(FKEY)||'{}')||{}}catch(e){}
+['#v-ficha','#v-mestre'].forEach(v=>$$(v+' .card>h2').forEach(h=>{const c=h.parentElement,k=v.slice(3)+':'+(c.id||String(h.firstChild&&h.firstChild.textContent||'').trim());
+  h.classList.add('fold');const b=document.createElement('button');b.type='button';b.className='fbtn';b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';h.appendChild(b);
+  const set=f=>{c.classList.toggle('folded',f);b.setAttribute('aria-expanded',String(!f));b.setAttribute('aria-label',(f?'Mostrar ':'Recolher ')+String(h.firstChild&&h.firstChild.textContent||'bloco').trim())};set(!!FOLD[k]);
+  h.addEventListener('click',e=>{if(e.target.closest('input,select,textarea,a,button:not(.fbtn)'))return;const f=!c.classList.contains('folded');set(f);if(f)FOLD[k]=1;else delete FOLD[k];try{localStorage.setItem(FKEY,JSON.stringify(FOLD))}catch(e){}if(v==='#v-ficha')layoutFicha()})}));
 let fLay=0;function layoutFicha(){cancelAnimationFrame(fLay);fLay=requestAnimationFrame(()=>{const g=$('#v-ficha .grid');if(!g||!g.offsetParent)return;
   const cs=[...g.children].filter(c=>c.classList.contains('card')&&!c.hidden);
   cs.forEach(c=>{c.classList.remove('stretch');c.style.gridRowEnd=''});
@@ -902,7 +914,7 @@ let fLay=0;function layoutFicha(){cancelAnimationFrame(fLay);fLay=requestAnimati
   const rs=cs.map(c=>c.getBoundingClientRect()),cols={};rs.forEach((r,i)=>{const k=Math.round(r.left);(cols[k]=cols[k]||[]).push(i)});
   if(Object.keys(cols).length<2)return;const maxB=Math.max(...rs.map(r=>r.bottom));
   Object.values(cols).forEach(ix=>{const last=ix.reduce((a,b)=>rs[b].bottom>rs[a].bottom?b:a);const diff=maxB-rs[last].bottom;
-    if(diff>4){cs[last].style.gridRowEnd='span '+(sp[last]+Math.round(diff/2));cs[last].classList.add('stretch')}})})}
+    if(diff>4&&!cs[last].classList.contains('folded')){cs[last].style.gridRowEnd='span '+(sp[last]+Math.round(diff/2));cs[last].classList.add('stretch')}})})}
 {const g=$('#v-ficha .grid');new MutationObserver(()=>layoutFicha()).observe(g,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
   addEventListener('resize',layoutFicha);g.addEventListener('mouseup',layoutFicha);addEventListener('hashchange',()=>setTimeout(layoutFicha,30));setTimeout(layoutFicha,300)}
 /* ---------- CATÁLOGO ---------- */
