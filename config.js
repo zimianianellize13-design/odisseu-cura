@@ -9,6 +9,14 @@ window.ODISSEU_CONFIG = {
     messagingSenderId: "839097474905",
     appId: "1:839097474905:web:8e67a5e1a179294cb57648"
   },
-  /* e-mails Google de quem é Mestre (pode ter mais de um, separados por vírgula) */
-  mestres: ["lucasoscarvalho20@gmail.com"]
+  /* Mestre: só a aba Mestre (sem "Minha ficha") */
+  mestres: ["lucasoscarvalho20@gmail.com"],
+  /* Mestre que também joga: aba Mestre + "Minha ficha" */
+  mestresComFicha: ["zimianiane@gmail.com"],
+  /* Comandante: ícone dourado na Tripulação, código dourado e selo de Comandante */
+  comandantes: ["zimianianellize13@gmail.com"],
+  /* Lista de convidados: deixe false até estar tudo pronto. Para ligar: true + colar regras-com-lista.txt no Firebase */
+  listaDeConvidados: false,
+  /* e-mails que aparecem prontos para adicionar no painel (⋯) */
+  convidados: ["thauanlima814@gmail.com","tifelixgg@gmail.com","zimianianellize13@gmail.com","zimianiane@gmail.com","joaozinholegal4536@gmail.com","anacarolinaam2004@gmail.com","lucasoscarvalho20@gmail.com"]
 };
